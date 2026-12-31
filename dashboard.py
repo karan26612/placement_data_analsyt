@@ -1,6 +1,7 @@
 import streamlit as st
 import pandas as pd
 import plotly.express as px
+import duckdb
 
 st.set_page_config(
     page_title="Placement Data Analyst",
@@ -269,6 +270,101 @@ if uploaded_file is not None:
         file_name="filtered_placements.csv",
         mime="text/csv"
     )
+    st.subheader("Choose an Analysis")
+    st.caption(
+        "Results follow your branch and graduation-year filters. "
+        "Salary results include placed students only."
+    )
 
+    analysis_queries = {
+        "What is the placement rate by branch?": """
+            SELECT
+                branch,
+                COUNT(*) AS total_students,
+                SUM(
+                    CASE WHEN placement_status = 'Placed'
+                    THEN 1 ELSE 0 END
+                ) AS placed_students,
+                ROUND(
+                    100.0 * SUM(
+                        CASE WHEN placement_status = 'Placed'
+                        THEN 1 ELSE 0 END
+                    ) / COUNT(*),
+                    1
+                ) AS placement_rate_percent
+            FROM placements
+            GROUP BY branch
+            ORDER BY placement_rate_percent DESC, branch
+        """,
+
+        "What are the median and highest salaries by branch?": """
+            SELECT
+                branch,
+                COUNT(*) AS placed_students,
+                ROUND(
+                    MEDIAN(salary_lpa), 2
+                ) AS median_salary_lpa,
+                MAX(salary_lpa) AS highest_salary_lpa
+            FROM placements
+            WHERE placement_status = 'Placed'
+            GROUP BY branch
+            ORDER BY median_salary_lpa DESC, branch
+        """,
+
+        "How do placement rates compare across graduation years?": """
+            SELECT
+                graduation_year,
+                COUNT(*) AS total_students,
+                SUM(
+                    CASE WHEN placement_status = 'Placed'
+                    THEN 1 ELSE 0 END
+                ) AS placed_students,
+                ROUND(
+                    100.0 * SUM(
+                        CASE WHEN placement_status = 'Placed'
+                        THEN 1 ELSE 0 END
+                    ) / COUNT(*),
+                    1
+                ) AS placement_rate_percent
+            FROM placements
+            GROUP BY graduation_year
+            ORDER BY graduation_year
+        """,
+
+        "Which five placed students have the highest salaries?": """
+            SELECT
+                student_id,
+                branch,
+                graduation_year,
+                salary_lpa
+            FROM placements
+            WHERE placement_status = 'Placed'
+            ORDER BY salary_lpa DESC, student_id
+            LIMIT 5
+        """
+    }
+
+    selected_question = st.selectbox(
+        "Select a question",
+        options=list(analysis_queries.keys())
+    )
+
+    query = analysis_queries[selected_question]
+
+    connection = duckdb.connect(database=":memory:")
+
+    try:
+        connection.register("placements", df)
+        sql_result = connection.execute(query).df()
+    finally:
+        connection.close()
+
+    if sql_result.empty:
+        st.info("No matching records for this analysis.")
+    else:
+        st.dataframe(sql_result, hide_index=True)
+
+    with st.expander("View SQL query"):
+        st.code(query, language="sql")
 else:
     st.info("Upload a CSV file to get started.")
