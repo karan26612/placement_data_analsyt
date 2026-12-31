@@ -17,7 +17,7 @@ uploaded_file = st.file_uploader(
 )
 
 if uploaded_file is not None:
-    # Read the CSV once. Preserve leading zeros in student IDs.
+    # Read the CSV and preserve leading zeros in student IDs.
     try:
         df = pd.read_csv(
             uploaded_file,
@@ -31,10 +31,11 @@ if uploaded_file is not None:
         st.error("Please upload a readable CSV with a header row.")
         st.stop()
 
-    # Check required columns before accessing them.
+    # Validate required columns.
     required_columns = [
         "student_id",
         "branch",
+        "graduation_year",
         "placement_status",
         "salary_lpa"
     ]
@@ -134,6 +135,26 @@ if uploaded_file is not None:
         st.error("Every student must have a branch.")
         st.stop()
 
+    # Validate graduation years.
+    df["graduation_year"] = pd.to_numeric(
+        df["graduation_year"],
+        errors="coerce"
+    )
+
+    valid_years = (
+        df["graduation_year"].between(2000, 2100)
+        & df["graduation_year"].mod(1).eq(0)
+    )
+
+    if not valid_years.all():
+        st.error(
+            "Graduation year must be a whole number "
+            "between 2000 and 2100."
+        )
+        st.stop()
+
+    df["graduation_year"] = df["graduation_year"].astype(int)
+
     st.success("File uploaded and validated successfully!")
 
     # Choose and apply a branch filter.
@@ -149,7 +170,26 @@ if uploaded_file is not None:
     if selected_branch != "All branches":
         df = df[df["branch"] == selected_branch].copy()
 
-    # Calculate placement metrics.
+    # Choose a graduation year from the selected branch's data.
+    year_options = ["All years"] + sorted(
+        df["graduation_year"].unique().tolist()
+    )
+
+    selected_year = st.selectbox(
+        "Select graduation year",
+        options=year_options
+    )
+
+    if selected_year != "All years":
+        df = df[
+            df["graduation_year"] == selected_year
+        ].copy()
+
+    if df.empty:
+        st.info("No students match the selected filters.")
+        st.stop()
+
+    # Calculate placement metrics after applying both filters.
     total_students = len(df)
 
     placed_df = df[
@@ -169,7 +209,7 @@ if uploaded_file is not None:
     col2.metric("Placed Students", placed_students)
     col3.metric("Placement Rate", f"{placement_rate:.1f}%")
 
-    # Display salary metrics.
+    # Display salary metrics for placed students only.
     st.subheader("Salary Overview")
 
     if not placed_df.empty:
@@ -219,6 +259,8 @@ if uploaded_file is not None:
     # Display filtered student records.
     st.subheader("Placement Data")
     st.dataframe(df, hide_index=True)
+
+    # Download the rows remaining after both filters.
     csv_data = df.to_csv(index=False).encode("utf-8")
 
     st.download_button(
