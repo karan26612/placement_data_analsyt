@@ -8,6 +8,12 @@ An interactive dashboard for exploring college placement data.
 
 Use fictional or anonymized data when testing the app.
 
+## Demo Video
+
+[Watch or download the 70-second walkthrough](demo/placement-data-analyst-demo.mp4)
+
+A silent, captioned 1080p video using real app screenshots to demonstrate placement metrics, branch filtering, charts, and AI-assisted SQL analysis with explanations.
+
 ## Screenshots
 
 Captured from the deployed app using fictional student data.
