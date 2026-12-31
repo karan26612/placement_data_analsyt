@@ -1,6 +1,11 @@
 # Placement Data Analyst
 
 An interactive dashboard for exploring college placement data.
+## Live Demo
+
+[Try the Placement Data Analyst](https://placdata26.streamlit.app/)
+
+Use fictional or anonymized data when testing the app.
 
 ## Features
 
